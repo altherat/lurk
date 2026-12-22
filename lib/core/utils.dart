@@ -234,6 +234,17 @@ Future<T?> navigateWithContext<T>(BuildContext context, PlatformContext platform
 
   if (resolvedPlatform != null) {
 
+    final embeddedVideoUrl = resolvedPlatform.getEmbeddedVideoUrl(uri);
+    if (embeddedVideoUrl != null) {
+      return context.push(() {
+        return VideoViewerScreen(
+          platformContext: platformContext,
+          url: embeddedVideoUrl,
+          post: post
+        );
+      });
+    }
+
     RegExpMatch? match = RegExp(resolvedPlatform.communityPathRegex).firstMatch(path);
     if (match != null) {
       return context.push(() {

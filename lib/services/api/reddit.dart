@@ -702,6 +702,7 @@ class RedditApi extends Api<RestClientHelper> {
       thumbnailUrl: thumbnail,
       mediaSize: mediaSize,
       galleryImages: galleryImages.isNotEmpty ? galleryImages : null,
+      imageSizes: _parseImageSizes(data['media_metadata']),
       isRemoved: isRemoved,
       isStickied: data['stickied'],
       isNsfw: data['over_18'],
@@ -748,18 +749,25 @@ class RedditApi extends Api<RestClientHelper> {
     return comments;
   }
 
-  Comment _parseCommentFromJson(Map<String, dynamic> data, int depth) {
-    final authorName = data['author'];
+  // Sizes of the images and videos in a comment or post body, keyed by URL
+  Map<String, Size> _parseImageSizes(Map<String, dynamic>? mediaMetadata) {
     final Map<String, Size> images = {};
-    final Map<String, dynamic>? mediaMetadata = data['media_metadata'];
     if (mediaMetadata != null) {
       for (var entry in mediaMetadata.values) {
         final source = entry['s'];
         if (source != null) {
           images[((source['u'] ?? source['gif']) as String).replaceAll('&amp;', '&')] = Size((source['x'] as num).toDouble(), (source['y'] as num).toDouble());
         }
+        else if (entry['e'] == 'RedditVideo' && entry['id'] != null && entry['x'] != null && entry['y'] != null) {
+          images[Platform.reddit.getVideoUrl(entry['id'])] = Size((entry['x'] as num).toDouble(), (entry['y'] as num).toDouble());
+        }
       }
     }
+    return images;
+  }
+
+  Comment _parseCommentFromJson(Map<String, dynamic> data, int depth) {
+    final authorName = data['author'];
     return Comment(
       depth: depth,
       community: Community(
@@ -781,7 +789,7 @@ class RedditApi extends Api<RestClientHelper> {
       timestampMs: (data['created_utc'] as num).toInt() * 1000,
       text: data['body'],
       textHtml: _replaceHtmlEscapedCharacters(data['body_html']),
-      imageSizes: images,
+      imageSizes: _parseImageSizes(data['media_metadata']),
       postTitle: data['link_title'],
       postId: (data['link_id'] as String).replaceFirst('t3_', ''),
       vote: data['likes'],

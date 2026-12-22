@@ -14,6 +14,7 @@ import 'package:lurk/screens/image_viewer.dart';
 import 'package:lurk/screens/user_details.dart';
 import 'package:lurk/services/settings.dart';
 import 'package:lurk/widgets/custom_progress_indicators.dart';
+import 'package:lurk/widgets/inline_video.dart';
 
 class CustomHtml extends StatelessWidget {
 
@@ -151,6 +152,21 @@ class CustomHtml extends StatelessWidget {
                 }
                 return _HtmlLink(
                   placeholder: '[image]',
+                  textStyle: textStyle,
+                  onTap: () => _onLinkTap(context, url),
+                );
+              }
+              final embeddedVideoUrl = platformContext.platform.getEmbeddedVideoUrl(uri);
+              if (embeddedVideoUrl != null) {
+                if (showImages) {
+                  return InlineVideo(
+                    platformContext: platformContext,
+                    url: embeddedVideoUrl,
+                    size: imageSizes?[embeddedVideoUrl],
+                  );
+                }
+                return _HtmlLink(
+                  placeholder: '[video]',
                   textStyle: textStyle,
                   onTap: () => _onLinkTap(context, url),
                 );

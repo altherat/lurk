@@ -318,7 +318,8 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> with TickerProvid
                             padding: const EdgeInsets.all(8),
                             child: CustomHtml(
                               platformContext: widget.platformContext,
-                              html: _post!.bodyHtml!
+                              html: _post!.bodyHtml!,
+                              imageSizes: _post!.imageSizes
                             )
                           )
                         )

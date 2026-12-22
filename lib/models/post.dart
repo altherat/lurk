@@ -26,6 +26,7 @@ class Post {
   final String? thumbnailUrl;
   final Size? mediaSize;
   final List<GalleryImage>? galleryImages;
+  final Map<String, Size>? imageSizes; // Of the images and videos in the body
   final bool isRemoved;
   final bool isStickied;
   final bool isNsfw;
@@ -53,6 +54,7 @@ class Post {
     required this.thumbnailUrl,
     required this.mediaSize,
     required this.galleryImages,
+    this.imageSizes,
     required this.isRemoved,
     required this.isStickied,
     required this.isNsfw,

@@ -33,6 +33,8 @@ enum Platform {
     imageGalleryPathRegex: r'^\/gallery\/(?<postId>[a-z0-9]+)\/?$',
     imageUrlRegex: r'^https:\/\/(i|preview)\.redd\.it\/.*$',
     videoUrlRegex: r'^https:\/\/v\.redd\.it\/.*$',
+    embeddedVideoPathRegex: r'^\/link\/[a-z0-9]+\/video\/(?<videoId>[a-z0-9]+)(?:\/player)?\/?$',
+    videoBaseUrl: 'https://v.redd.it',
     unresolvedPostDetailsUrlRegex: r'^https:\/\/www.reddit\.com\/r\/(?<communityName>[a-zA-Z0-9_]{3,})\/s\/[a-zA-Z0-9]+\/?$',
     unresolvedPostDetailsPathRegex: r'^\/r\/(?<communityName>[a-zA-Z0-9_]{3,})\/s\/[a-zA-Z0-9]+\/?$',
     communityNameCleaningRegexReplacements: [(r'[^a-zA-Z0-9_]', ''), (r'_{2,}', '_'), (r'^_', '')],
@@ -247,6 +249,8 @@ enum Platform {
   final String? imageGalleryPathRegex;
   final String? imageUrlRegex;
   final String? videoUrlRegex;
+  final String? embeddedVideoPathRegex;
+  final String? videoBaseUrl;
   final String? unresolvedPostDetailsUrlRegex;
   final String? unresolvedPostDetailsPathRegex;
   final List<(String, String)> communityNameCleaningRegexReplacements;
@@ -283,6 +287,8 @@ enum Platform {
     this.imageGalleryPathRegex,
     this.imageUrlRegex,
     this.videoUrlRegex,
+    this.embeddedVideoPathRegex,
+    this.videoBaseUrl,
     this.unresolvedPostDetailsUrlRegex,
     this.unresolvedPostDetailsPathRegex,
     required this.communityPathRegex,
@@ -346,6 +352,18 @@ enum Platform {
   bool get supportsMultipleHosts => preferredHost == null;
 
   String? getHostFromCommunityName(String? communityName) => communityName != null && hostAndNameFromSearchQueryRegex != null ? RegExp(hostAndNameFromSearchQueryRegex!).firstMatch(communityName)?.group(1) : null;
+
+  String getVideoUrl(String videoId) => '$videoBaseUrl/$videoId';
+
+  // Videos embedded in comments and post bodies are linked through a page that doesn't work outside of the official
+  // clients, so this returns the URL of the video itself
+  String? getEmbeddedVideoUrl(Uri uri) {
+    if (embeddedVideoPathRegex == null || hosts?.contains(uri.host.toLowerCase()) != true) {
+      return null;
+    }
+    final videoId = RegExp(embeddedVideoPathRegex!).firstMatch(uri.path)?.namedGroup('videoId');
+    return videoId != null ? getVideoUrl(videoId) : null;
+  }
 
   String getPostDetailsUrl(Post post) => _api.getPostDetailsUrl(post);
 

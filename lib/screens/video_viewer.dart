@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min/return_code.dart';
@@ -15,6 +14,7 @@ import 'package:lurk/services/settings.dart';
 import 'package:lurk/widgets/custom_progress_indicators.dart';
 import 'package:lurk/widgets/custom_interactive_viewer.dart';
 import 'package:lurk/widgets/media_scaffold.dart';
+import 'package:lurk/widgets/video_seek_bar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -54,10 +54,8 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
 
   late Uri _uri;
   late VideoPlayerController _videoController;
-  final _sliderNotifier = ValueNotifier<double>(0);
   bool _isInitialized = false;
   bool _showControls = true;
-  bool _isDragging = false;
   Timer? _hideControlsTimer;
   String? _dashManifest;
 
@@ -70,9 +68,7 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
 
   @override
   void dispose() {
-    _videoController.removeListener(_videoListener);
     _videoController.dispose();
-    _sliderNotifier.dispose();
     _hideControlsTimer?.cancel();
     super.dispose();
   }
@@ -93,7 +89,10 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
       final tempDir = await getTemporaryDirectory();
       final tempFile = File('${tempDir.path}/manifest.mpd');
       await tempFile.writeAsString(_dashManifest!);
-      _videoController = VideoPlayerController.file(tempFile);
+      _videoController = VideoPlayerController.file(
+        tempFile,
+        videoPlayerOptions: VideoPlayerOptions(), // Resets mixWithOthers, which InlineVideo changes for all new players
+      );
     }
     else {
       _videoController = VideoPlayerController.networkUrl(
@@ -104,8 +103,6 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
         videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: false),
       );
     }
-
-    _videoController.addListener(_videoListener);
 
     await _videoController.initialize();
     
@@ -128,12 +125,6 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
 
   }
 
-  void _videoListener() {
-    if (mounted && !_isDragging) {
-      _sliderNotifier.value = _videoController.value.position.inMilliseconds.toDouble();
-    }
-  }
-
   void _onControlsChanged(VoidCallback action) {
     action();
     _disposeHideControlsTimer();
@@ -144,11 +135,6 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
       _hideControlsTimer!.cancel();
       _hideControlsTimer = null;
     }
-  }
-
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return "${twoDigits(duration.inMinutes)}:${twoDigits(duration.inSeconds.remainder(60))}";
   }
 
   void _onSave(BuildContext context) async {
@@ -173,12 +159,15 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
           }
 
           final videoSet = RegExp(r'<AdaptationSet [^>]*contentType="video".*?<\/AdaptationSet>', dotAll: true).firstMatch(_dashManifest!)!.group(0)!;
-          final audioSet = RegExp(r'<AdaptationSet [^>]*contentType="audio".*?<\/AdaptationSet>', dotAll: true).firstMatch(_dashManifest!)!.group(0)!;
+          final audioSet = RegExp(r'<AdaptationSet [^>]*contentType="audio".*?<\/AdaptationSet>', dotAll: true).firstMatch(_dashManifest!)?.group(0); // Null if the video has no sound
           final bestVideoUrl = getBestUrl(videoSet);
-          final bestAudioUrl = getBestUrl(audioSet);
           final userAgent = widget.platformContext.platform.savedOrDefaultUserAgent;
           final videoPath = await downloadMediaToTemp(bestVideoUrl, userAgent);
-          final audioPath = await downloadMediaToTemp(bestAudioUrl, userAgent);
+          if (audioSet == null) {
+            await Gal.putVideo(videoPath);
+            return;
+          }
+          final audioPath = await downloadMediaToTemp(getBestUrl(audioSet), userAgent);
           final tempDir = await getTemporaryDirectory();
           final outputPath = '${tempDir.path}/${_uri.pathSegments.last}.mp4';
           final session = await FFmpegKit.executeWithArguments([
@@ -350,44 +339,9 @@ class _VideoViewerScreenState extends State<VideoViewerScreen> {
                                 )
                               ],
                             ),
-                            ValueListenableBuilder(
-                              valueListenable: _videoController,
-                              builder: (context, VideoPlayerValue playerValue, child) {
-                                return ValueListenableBuilder(
-                                  valueListenable: _sliderNotifier,
-                                  builder: (context, sliderValue, child) {
-                                    final duration = playerValue.duration;
-                                    return Row(
-                                      children: [
-                                        Text(
-                                          _formatDuration(Duration(milliseconds: sliderValue.round())),
-                                          style: const TextStyle(color: Colors.white),
-                                        ),
-                                        Expanded(
-                                          child: Slider(
-                                            value: min(sliderValue, duration.inMilliseconds.toDouble()),
-                                            max: duration.inMilliseconds.toDouble(),
-                                            inactiveColor: Theme.of(context).colorScheme.primary.withAlpha(100),
-                                            onChangeStart: (_) {
-                                              _isDragging = true;
-                                              _disposeHideControlsTimer();
-                                            },
-                                            onChanged: (value) => _sliderNotifier.value = value,
-                                            onChangeEnd: (value) async {
-                                              await _videoController.seekTo(Duration(milliseconds: value.toInt()));
-                                              _isDragging = false;
-                                            }
-                                          )
-                                        ),
-                                        Text(
-                                          _formatDuration(duration),
-                                          style: const TextStyle(color: Colors.white),
-                                        ),
-                                      ],
-                                    );
-                                  }
-                                );
-                              }
+                            VideoSeekBar(
+                              controller: _videoController,
+                              onDragStart: _disposeHideControlsTimer,
                             ),
                           ],
                         ),
