@@ -3,7 +3,7 @@ import 'package:lurk/core/platforms.dart';
 
 class Constants {
 
-  static const version = '1.0.1';
+  static const version = '1.1.0';
 
   static const separator = ' • ';
   static const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Mobile Safari/537.36';

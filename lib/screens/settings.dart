@@ -314,7 +314,7 @@ class _RedditSettings extends StatelessWidget {
         _TextSettingListTile(
           setting: Settings.redditClientId,
           label: 'Client ID',
-          infoText: 'Without a client ID, Reddit limits you to 100 requests per 10 minutes.\n\nSpecifying a client ID increases this limit to 1000 requests per 10 minutes (per client ID) and enables login.',
+          infoText: 'Reddit requires a client ID. Without one, nothing from Reddit will load.\n\nA client ID allows 1000 requests per 10 minutes and enables login.',
           inputFormatters: [LengthLimitingTextInputFormatter(22)],
         ),
         _TextSettingListTile(
