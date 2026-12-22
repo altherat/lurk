@@ -525,8 +525,8 @@ Future<void> saveMedia({
   required String snackbarMediaTypeMessage,
   required Future<void> Function() save
 }) async {
-  if (!await Gal.hasAccess()) {
-    if (!await Gal.requestAccess()) {
+  if (!await Gal.hasPermission()) {
+    if (!await Gal.requestPermission()) {
       if (context.mounted) {
         context.showSnackBarMessage('Permission denied — could not save $snackbarMediaTypeMessage');
       }
