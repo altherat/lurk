@@ -34,6 +34,7 @@ class InlineVideo extends StatefulWidget {
 
 class _InlineVideoState extends State<InlineVideo> {
 
+  static const _defaultAspectRatio = 16 / 9;
   // Keeps the sizes of videos that didn't come with one, so they don't change size again when scrolled back to
   static final Map<String, double> _loadedAspectRatios = {};
 
@@ -280,34 +281,11 @@ class _InlineVideoState extends State<InlineVideo> {
     );
   }
 
-  // Shown until the size of the video is known, like an image of unknown size
-  Widget _buildUnsizedPlaceholder() {
-    return Align(
-      alignment: Alignment.topLeft,
-      child: InkWell(
-        key: _boxKey,
-        onTap: _controller == null ? _onTap : null,
-        child: _controller != null
-          ? const CustomCircularProgressIndicator(
-            padding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-          )
-          : Icon(
-            _hasError ? Icons.error_outline_rounded : Icons.play_circle_outline_rounded,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            size: 32,
-          ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
     final size = widget.size;
-    final aspectRatio = size != null && !size.isEmpty ? size.aspectRatio : _loadedAspectRatios[widget.url];
-    if (aspectRatio == null) {
-      return _buildUnsizedPlaceholder();
-    }
+    final aspectRatio = size != null && !size.isEmpty ? size.aspectRatio : _loadedAspectRatios[widget.url] ?? _defaultAspectRatio;
     final maxHeight = screenSize.height * 0.3;
     return Align(
       alignment: Alignment.topLeft,
