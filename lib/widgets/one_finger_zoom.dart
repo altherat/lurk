@@ -1,6 +1,6 @@
 // TODO: fix (AI slop)
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3, Quaternion;
 
 class OneFingerZoomGestureRecognizer extends StatefulWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lurk/widgets/custom_progress_indicators.dart';
 
 const _indicatorSize = 32.0;

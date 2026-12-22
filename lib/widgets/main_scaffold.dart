@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:extended_image/extended_image.dart';
-import 'package:flutter/material.dart' hide SearchBar, RefreshCallback;
+import 'package:material_ui/material_ui.dart' hide SearchBar, RefreshCallback;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lurk/core/constants.dart';

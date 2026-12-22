@@ -1,10 +1,12 @@
 /// Copied from Flutter's search_anchor.dart
 /// Exposed inputFormatters on the TextField
+/// Moved to package:material_ui and replaced deprecated MaterialState* and withOpacity APIs
+library;
 
 
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 const double _kDisableSearchBarOpacity = 0.38;
@@ -221,14 +223,14 @@ class SearchBar extends StatefulWidget {
 }
 
 class _SearchBarState extends State<SearchBar> {
-  late final MaterialStatesController _internalStatesController;
+  late final WidgetStatesController _internalStatesController;
   FocusNode? _internalFocusNode;
   FocusNode get _focusNode => widget.focusNode ?? (_internalFocusNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
-    _internalStatesController = MaterialStatesController();
+    _internalStatesController = WidgetStatesController();
     _internalStatesController.addListener(() {
       setState(() {});
     });
@@ -438,28 +440,28 @@ class _SearchBarDefaultsM3 extends SearchBarThemeData {
 
   @override
   WidgetStateProperty<Color?>? get backgroundColor =>
-    MaterialStatePropertyAll<Color>(_colors.surfaceContainerHigh);
+    WidgetStatePropertyAll<Color>(_colors.surfaceContainerHigh);
 
   @override
   WidgetStateProperty<double>? get elevation =>
-    const MaterialStatePropertyAll<double>(6.0);
+    const WidgetStatePropertyAll<double>(6.0);
 
   @override
   WidgetStateProperty<Color>? get shadowColor =>
-    MaterialStatePropertyAll<Color>(_colors.shadow);
+    WidgetStatePropertyAll<Color>(_colors.shadow);
 
   @override
   WidgetStateProperty<Color>? get surfaceTintColor =>
-    const MaterialStatePropertyAll<Color>(Colors.transparent);
+    const WidgetStatePropertyAll<Color>(Colors.transparent);
 
   @override
   WidgetStateProperty<Color?>? get overlayColor =>
     WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       if (states.contains(WidgetState.pressed)) {
-        return _colors.onSurface.withOpacity(0.1);
+        return _colors.onSurface.withValues(alpha: 0.1);
       }
       if (states.contains(WidgetState.hovered)) {
-        return _colors.onSurface.withOpacity(0.08);
+        return _colors.onSurface.withValues(alpha: 0.08);
       }
       if (states.contains(WidgetState.focused)) {
         return Colors.transparent;
@@ -471,19 +473,19 @@ class _SearchBarDefaultsM3 extends SearchBarThemeData {
 
   @override
   WidgetStateProperty<OutlinedBorder>? get shape =>
-    const MaterialStatePropertyAll<OutlinedBorder>(StadiumBorder());
+    const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder());
 
   @override
   WidgetStateProperty<EdgeInsetsGeometry>? get padding =>
-    const MaterialStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 8.0));
+    const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.symmetric(horizontal: 8.0));
 
   @override
   WidgetStateProperty<TextStyle?> get textStyle =>
-    MaterialStatePropertyAll<TextStyle?>(_textTheme.bodyLarge?.copyWith(color: _colors.onSurface));
+    WidgetStatePropertyAll<TextStyle?>(_textTheme.bodyLarge?.copyWith(color: _colors.onSurface));
 
   @override
   WidgetStateProperty<TextStyle?> get hintStyle =>
-    MaterialStatePropertyAll<TextStyle?>(_textTheme.bodyLarge?.copyWith(color: _colors.onSurfaceVariant));
+    WidgetStatePropertyAll<TextStyle?>(_textTheme.bodyLarge?.copyWith(color: _colors.onSurfaceVariant));
 
   @override
   BoxConstraints get constraints =>

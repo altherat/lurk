@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lurk/models/comment.dart';
 import 'package:lurk/models/login.dart';
 import 'package:lurk/models/post.dart';

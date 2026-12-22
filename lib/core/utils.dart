@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:io' as io;
 
 import 'package:android_intent_plus/android_intent.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:lurk/app.dart';

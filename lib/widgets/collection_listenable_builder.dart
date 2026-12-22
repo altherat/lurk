@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lurk/core/collection_listenable/collection_listenable.dart';
 
 class CollectionListenableBuilder<T, R> extends StatefulWidget {

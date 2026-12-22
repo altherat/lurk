@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _largeIconSize = 160.0;
 const _largeFontSize = 24.0;

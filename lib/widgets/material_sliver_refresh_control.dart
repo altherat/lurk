@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:lurk/core/platforms.dart';
 import 'package:lurk/widgets/custom_progress_indicators.dart';
 
