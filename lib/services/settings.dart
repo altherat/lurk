@@ -41,23 +41,26 @@ class Settings {
 
   static void init(Database db, db.Setting dbSettings, List<ActiveUser> activeUsers) {
 
+    // A home page saved on a platform that has since been disabled falls back to the default.
+    final isHomeDisabled = F.appFlavor.disabledPlatforms.contains(dbSettings.homeCommunityPlatform);
+
     homeCommunityPlatform = SettingNotifier(
       db: db,
-      initialValue: dbSettings.homeCommunityPlatform,
+      initialValue: isHomeDisabled ? null : dbSettings.homeCommunityPlatform,
       companionBuilder: (value) => SettingsCompanion(homeCommunityPlatform: Value(value)),
       defaultValue: F.appFlavor.defaultCommunities.first.platform,
     );
 
     homeCommunityHost = SettingNotifier(
       db: db,
-      initialValue: dbSettings.homeCommunityHost,
+      initialValue: isHomeDisabled ? null : dbSettings.homeCommunityHost,
       companionBuilder: (value) => SettingsCompanion(homeCommunityHost: Value(value)),
       defaultValue: F.appFlavor.defaultCommunities.first.host,
     );
 
     homeCommunityName = SettingNotifier(
       db: db,
-      initialValue: dbSettings.homeCommunityName,
+      initialValue: isHomeDisabled ? null : dbSettings.homeCommunityName,
       companionBuilder: (value) => SettingsCompanion(homeCommunityName: Value(value)),
       defaultValue: activeUsers.any((user) => user.platform == homeCommunityPlatform.value) ? null : F.appFlavor.defaultCommunities.first.name
     );

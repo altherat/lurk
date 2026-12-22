@@ -42,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (F.appFlavor == Flavor.combined) ...[
                   _ChoiceChipSettingListTile(
                     setting: Settings.homeCommunityPlatform,
-                    choices: Platform.values,
+                    choices: F.appFlavor.platforms,
                     choiceLabel: (platform) => platform.name.toTitleCase(),
                     selectedColor: (platform) => platform.color,
                     onSelected: (platform) {
@@ -159,13 +159,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]
               ),
               const _Divider(),
-              _ExpansionTile(
-                title: 'Digg',
-                children: [
-                  const _DiggSettings(),
-                ]
-              ),
-              const _Divider(),
+              if (F.appFlavor.platforms.contains(Platform.digg)) ...[
+                _ExpansionTile(
+                  title: 'Digg',
+                  children: [
+                    const _DiggSettings(),
+                  ]
+                ),
+                const _Divider(),
+              ],
               _ExpansionTile(
                 title: 'Lemmy',
                 children: [

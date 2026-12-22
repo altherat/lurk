@@ -1155,7 +1155,7 @@ class _CommunityListState extends State<_CommunityList> {
 
   void _cyclePlatform() {
     setState(() {
-      _searchPlatform = Platform.values[(Platform.values.indexOf(_searchPlatform) + 1) % Platform.values.length];
+      _searchPlatform = F.appFlavor.platforms[(F.appFlavor.platforms.indexOf(_searchPlatform) + 1) % F.appFlavor.platforms.length];
       if (_searchType == SearchType.all) {
         if (_searchPlatform.preferredHost == null && _searchPlatform != widget.platformContext.platform) {
           _updateSearchType(SearchType.community);
