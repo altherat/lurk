@@ -159,15 +159,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ]
               ),
               const _Divider(),
-              if (F.appFlavor.platforms.contains(Platform.digg)) ...[
-                _ExpansionTile(
-                  title: 'Digg',
-                  children: [
-                    const _DiggSettings(),
-                  ]
-                ),
-                const _Divider(),
-              ],
+              // _ExpansionTile(
+              //   title: 'Digg',
+              //   children: [
+              //     const _DiggSettings(),
+              //   ]
+              // ),
+              // const _Divider(),
               _ExpansionTile(
                 title: 'Lemmy',
                 children: [

@@ -228,7 +228,7 @@ Future<T?> navigateWithContext<T>(BuildContext context, PlatformContext platform
   bool matchesHost(String host) => host == hostWithoutWww || host.replaceFirst('www.', '') == hostWithoutWww;
 
   final Platform? resolvedPlatform = matchesHost(platformContext.host) ? platformContext.platform
-    : Platform.values.where((platform) => !F.appFlavor.disabledPlatforms.contains(platform)).firstWhereOrNull((platform) => platform.hosts?.any((host) => matchesHost(host)) ?? false)
+    : Platform.values.firstWhereOrNull((platform) => platform.hosts?.any((host) => matchesHost(host)) ?? false)
     ?? Communities.saved.value.firstWhereOrNull((community) => matchesHost(community.host))?.platform
     ?? UserManager.loggedInUsersListenable.value.firstWhereOrNull((user) => matchesHost(user.host))?.platform;
 

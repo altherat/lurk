@@ -1,6 +1,5 @@
 import 'package:lurk/core/database/database.dart';
 import 'package:lurk/core/database_list_notifier.dart';
-import 'package:lurk/core/flavors.dart';
 import 'package:lurk/core/platforms.dart';
 import 'package:lurk/models/community.dart';
 import 'package:lurk/models/user.dart';
@@ -12,7 +11,7 @@ class Communities {
 
   static void init(Database db, List<Community> savedCommunities, Map<(Platform, String, String), Set<String>> subscribedCommunityIds) {
     saved = DatabaseListNotifier<Community>(
-      savedCommunities.where((community) => !F.appFlavor.disabledPlatforms.contains(community.platform)).toList(),
+      savedCommunities,
       save: db.saveCommunity,
       saveAll: db.saveAllCommunities,
       delete: db.deleteCommunity,

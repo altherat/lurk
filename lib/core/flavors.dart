@@ -4,12 +4,11 @@ import 'package:lurk/models/community.dart';
 enum Flavor {
   
   combined(
-    platforms: [Platform.reddit, Platform.lemmy],
-    // Digg is turned off for now. To bring it back, move it to `platforms` and add `diggFrontPage` to `defaultCommunities`.
-    disabledPlatforms: [Platform.digg],
+    platforms: [Platform.reddit, /* Platform.digg, */ Platform.lemmy],
     defaultCommunities: [
       redditPopular,
       redditAll,
+      // diggFrontPage,
       lemmyFrontPage
     ]
   ),
@@ -38,12 +37,10 @@ enum Flavor {
 
   final List<Platform> platforms;
   final List<Community> defaultCommunities;
-  final List<Platform> disabledPlatforms;
 
   const Flavor({
     required this.platforms,
-    required this.defaultCommunities,
-    this.disabledPlatforms = const []
+    required this.defaultCommunities
   });
 
 }
