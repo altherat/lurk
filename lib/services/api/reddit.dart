@@ -122,14 +122,21 @@ class RedditApi extends Api<RestClientHelper> {
     if (sort != null) {
       path += '/${sort.id}';
     }
-    final response = await clientHelper.get(
-      '$path.json',
-      {
-        't': ?timeRange?.id,
-        'after': ?pageToken
-      }
+    return compute(
+      (response) {
+        if (response.statusCode == 302) {
+          return const PagedItems(items: []);
+        }
+        return _parsePosts(response.body);
+      },
+      await clientHelper.get(
+        '$path.json',
+        {
+          't': ?timeRange?.id,
+          'after': ?pageToken
+        }
+      )
     );
-    return compute(_parsePosts, response.body);
   }
 
   @override
@@ -646,7 +653,7 @@ class RedditApi extends Api<RestClientHelper> {
     }
 
     final String linkUrl;
-    final String linkDomain;
+    String linkDomain;
     final bool isRemoved;
     if (crosspostParents != null) {
       final Map<String, dynamic> firstCrosspostParent = crosspostParents.first;
@@ -668,6 +675,7 @@ class RedditApi extends Api<RestClientHelper> {
       contentType = ContentType.video;
     }
     else if (isGallery) {
+      linkDomain = 'image/gallery';
       contentType = ContentType.imageGallery;
     }
     else if (data['is_self']) {
@@ -712,7 +720,7 @@ class RedditApi extends Api<RestClientHelper> {
     final json = jsonDecode(body);
     final data = json['data'];
     return PagedItems(
-      items: data != null ? (data['children'] as List).map((child) => _parsePost(child)).toList() : [],
+      items: data != null ? (data['children'] as List).where((child) => child['kind'] == 't3').map((child) => _parsePost(child)).toList() : [],
       pageToken: data?['after']
     );
   }
@@ -801,7 +809,25 @@ class RedditApi extends Api<RestClientHelper> {
 
 }
 
-class _ClientHelper extends SimpleRestClientHelper {
+class _NoRedirectHttpClient extends http.BaseClient {
+
+  final http.Client _client = http.Client();
+
+  @override
+  Future<StreamedResponse> send(BaseRequest request) {
+    request.followRedirects = false;
+    return _client.send(request);
+  }
+
+  void dispose() {
+    _client.close();
+  }
+
+}
+
+class _ClientHelper extends RestClientHelper {
+
+  final _client = _NoRedirectHttpClient();
 
   _ClientHelper(String host) : super(host, RedditApi._defaultUnauthenticatedHeaders);
 
@@ -810,6 +836,17 @@ class _ClientHelper extends SimpleRestClientHelper {
   
   @override
   bool get isValid => Settings.redditClientId.value == null;
+
+  @override
+  void dispose() {
+    _client.close();
+  }
+  
+  @override
+  Future<Response> performGet(Uri uri, Map<String, String> headers) => _client.get(uri, headers: headers);
+  
+  @override
+  Future<Response> performPost(Uri uri, Map<String, String> headers, body) => _client.post(uri, headers: headers, body: body);
 
   @override
   Future<Response> request(Map<String, String> headers, Future<Response> Function(Map<String, String> headers) request) async {
@@ -841,7 +878,7 @@ class _ClientHelper extends SimpleRestClientHelper {
       await _updateCookiesFromHeaders(response.headers['set-cookie']!);
       if (response.statusCode == 403) {
         dev.log('[Reddit][_ClientHelper] Status code 403 detected. Attempting HTML warm-up...');
-        final warmUp = await client.get(
+        final warmUp = await _client.get(
           Uri.parse(RedditApi._baseUrl), 
           headers: {
             'Upgrade-Insecure-Requests': '1',
@@ -889,6 +926,7 @@ class _ClientHelper extends SimpleRestClientHelper {
 
 class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
 
+  final _httpClient = _NoRedirectHttpClient();
   final OAuth2Helper _oAuthHelper;
   final String Function() _userAgentProvider;
   AccessTokenResponse? _cachedToken;
@@ -917,13 +955,14 @@ class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
     dev.log('[Reddit][_AuthClientHelper] Disposing OAuth2Helper');
     await _oAuthHelper.removeAllTokens();
     _cachedToken = null;
+    _httpClient.dispose();
   }
   
   @override
-  Future<Response> performGet(Uri uri, Map<String, String> headers) => _oAuthHelper.get(uri.toString(), headers: headers);
+  Future<Response> performGet(Uri uri, Map<String, String> headers) => _oAuthHelper.get(uri.toString(), headers: headers, httpClient: _httpClient);
   
   @override
-  Future<Response> performPost(Uri uri, Map<String, String> headers, body) => _oAuthHelper.post(uri.toString(), headers: headers, body: body);
+  Future<Response> performPost(Uri uri, Map<String, String> headers, body) => _oAuthHelper.post(uri.toString(), headers: headers, body: body, httpClient: _httpClient);
 
   @override
   Future<Response> request(Map<String, String> headers, Future<Response> Function(Map<String, String> headers) request) async {
@@ -1003,7 +1042,7 @@ class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
         // authorizeUrl: 'https://www.reddit.com/logout?dest=${Uri.encodeComponent('https://www.reddit.com/api/v1/authorize')}',
         tokenUrl: 'https://www.reddit.com/api/v1/access_token',
         redirectUri: '',
-        customUriScheme: ''
+        customUriScheme: '',
       ),
       grantType: OAuth2Helper.authorizationCode,
       clientId: clientId,
@@ -1013,7 +1052,7 @@ class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
         'duration': 'permanent',
         'prompt': 'consent'
       },
-      tokenStorage: tokenStorage
+      tokenStorage: tokenStorage,
     );
   }
 

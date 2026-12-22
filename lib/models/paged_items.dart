@@ -3,7 +3,7 @@ class PagedItems<T> {
   final List<T> items;
   final String? pageToken;
 
-  PagedItems({
+  const PagedItems({
     required this.items,
     this.pageToken,
   });

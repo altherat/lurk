@@ -46,7 +46,7 @@ class CustomHtml extends StatelessWidget {
   Widget build(BuildContext context) {
     final textStyle = const TextStyle(
       fontSize: 13,
-      height: 1.25,
+      height: 1.25
     );
     return ValueListenableBuilder(
       valueListenable: Settings.showCommentImages,

@@ -190,6 +190,7 @@ class _CommentTileState extends State<CommentTile> {
         }
         if (commentTapBehavior == CommentBehavior.showToolbar || commentLongPressBehavior == CommentBehavior.showToolbar) {
           body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               body,
               AnimatedCrossFade(
