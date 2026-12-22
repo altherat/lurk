@@ -143,6 +143,7 @@ class GraphQlClientHelper extends ClientHelper {
 
   @override
   void dispose() {
+    // ignore: experimental_member_use
     _client.resetStore();
   }
 

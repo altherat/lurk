@@ -1,6 +1,7 @@
 /// Copied from Flutter's refresh_indicator.dart
 /// Changed _kDragContainerExtentPercentage from 0.25 to 0.1
 /// Changed some logic in _checkDragOffset because setting the status to RefreshIndicatorStatus.armed seemed to be behaving wrong? Also added HapticFeedback.mediumImpact when status changes to RefreshIndicatorStatus.armed
+/// Replaced SizeTransition's deprecated axisAlignment with the equivalent alignment
 
 // Copyright 2014 The Flutter Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be
@@ -653,7 +654,7 @@ class CustomRefreshIndicatorState extends State<CustomRefreshIndicator>
             left: 0.0,
             right: 0.0,
             child: SizeTransition(
-              axisAlignment: _isIndicatorAtTop! ? 1.0 : -1.0,
+              alignment: AlignmentDirectional(-1.0, _isIndicatorAtTop! ? 1.0 : -1.0),
               sizeFactor: _positionFactor, // This is what brings it down.
               child: Padding(
                 padding: _isIndicatorAtTop!

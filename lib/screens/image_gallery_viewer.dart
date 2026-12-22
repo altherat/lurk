@@ -92,7 +92,7 @@ class _ImageGalleryViewerScreenState extends State<ImageGalleryViewerScreen> {
       };
       body = ListView.separated(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-        cacheExtent: MediaQuery.of(context).size.height,
+        scrollCacheExtent: ScrollCacheExtent.pixels(MediaQuery.of(context).size.height),
         itemCount: 1 + _post.galleryImages!.length,
         separatorBuilder: (context, index) => const SizedBox(height: 16),
         itemBuilder: (context, index) {
