@@ -1,3 +1,4 @@
+import 'dart:developer' as dev;
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -480,9 +481,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> with TickerProvid
           child = _LoadMoreComments(
             comment: item as LoadMoreComment,
             onLoadMoreComments: () async {
-              final comments = await getApi(widget.platformContext, UserManager.getActiveUser(widget.platformContext.platform)).fetchMoreComments(_post!.localId, item.depth, item.pageToken!, null);
+              final comments = await getApi(widget.platformContext, UserManager.getActiveUser(widget.platformContext.platform)).fetchMoreComments(_post!.localId, item.depth, item.pageToken!, _feedOptionsNotifier.value);
               if (mounted) {
-                _simpleFeedScreenKey.currentState?.feedList?.updateItems((items) => items.replaceRange(index, index + 1, comments));
+                _simpleFeedScreenKey.currentState?.feedList?.updateItems((items) {
+                  final currentIndex = items.indexOf(item);
+                  if (currentIndex != -1) {
+                    items.replaceRange(currentIndex, currentIndex + 1, comments);
+                  }
+                });
               }
             },
           );
@@ -822,8 +828,20 @@ class _LoadMoreCommentsState extends State<_LoadMoreComments> {
       onTap = widget.onLoadMoreComments != null
         ? () async {
             setState(() => _isLoading = true);
-            await widget.onLoadMoreComments!();
-            setState(() => _isLoading = false);
+            try {
+              await widget.onLoadMoreComments!();
+            }
+            catch (error, stackTrace) {
+              dev.log('Failed to load more comments', error: error, stackTrace: stackTrace);
+              if (context.mounted) {
+                context.showSnackBarMessage('Something went wrong');
+              }
+            }
+            finally {
+              if (mounted) {
+                setState(() => _isLoading = false);
+              }
+            }
           }
         : null;
       child = Text(

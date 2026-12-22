@@ -31,6 +31,7 @@ class RedditApi extends Api<RestClientHelper> {
   static const _oAuthDomain = 'oauth.reddit.com';
   static const _baseUrl = 'https://www.reddit.com';
   static const _baseUrlOld = 'https://old.reddit.com';
+  static const _moreCommentsBatchSize = 10;
   static const _oauthScopes = ['edit', 'history', 'identity', 'mysubreddits', 'read', 'subscribe', 'submit', 'vote'];
   static const _defaultUnauthenticatedUserAgent = 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Mobile Safari/537.36';
   static const _defaultUnauthenticatedHeaders = {
@@ -175,115 +176,107 @@ class RedditApi extends Api<RestClientHelper> {
   @override
   Future<(List<CommentItem>, Post?)> getCommentsAndMaybePost(RestClientHelper clientHelper, String id, String? communityName, String? contextCommentShortId, Map<FeedOptionType, FeedOption>? options) => getCommentsAndPost(clientHelper, id, communityName, contextCommentShortId, options);
 
+  // Reddit answers /api/morechildren with a 403 HTML page for apps (since late October 2026), so hidden comments are
+  // loaded from comment threads instead. See _buildMorePageToken for the page token format.
   @override
   Future<List<CommentItem>> getMoreComments(RestClientHelper clientHelper, String id, int? depth, String pageToken, Map<FeedOptionType, FeedOption>? options) async {
-    final body = {
-      'api_type': 'json',
-      'link_id': id,
-      'children': pageToken,
-      'sort': ?options?[FeedOptionType.sort]?.id.toString()
-    };
-    final Future<Response> response;
-    final List<CommentItem> Function(String) parseFn;
-    if (clientHelper is _ClientHelper) {
-      response = clientHelper.post('/api/morechildren', body);
-      parseFn = (String body) {
-        final Map<String, dynamic> json = jsonDecode(body);
-        final List<dynamic> things = json['json']['data']['things'];
-        final List<CommentItem> items = [];
-        final Map<String, int> batchDepthCache = {};
-        for (var thing in things) {
-          final kind = thing['kind'];
-          final data = thing['data'];
-          final String id = data['id'];
-          final parentId = data['parent'];
-          final currentDepth = batchDepthCache.containsKey(parentId) ? batchDepthCache[parentId]! + 1 : depth!;
-          batchDepthCache[id] = currentDepth;
-          if (kind == 't1') {
-            final content = data['content'];
-            final element = parse(parse(content).body?.text).querySelector('.thing')!;
-            final entry = element.querySelector('.entry');
-            final authorElement = entry?.querySelector('.author');
-            final author = authorElement?.text;
-            final scoreTitle = entry?.querySelector('.tagline .score.unvoted')?.attributes['title'];
-            final textHtml = entry?.querySelector('.usertext-body .md');
-            final dateTimeString = entry?.querySelector('.tagline time')?.attributes['datetime'];
-            final midcol = element.querySelector('.midcol')!;
-            items.add(
-              Comment(
-                depth: currentDepth,
-                community: Community(
-                  platform: Platform.reddit,
-                  host: Platform.reddit.preferredHost!,
-                  name: element.attributes['data-subreddit']!,
-                  id: data['link'],
-                ),
-                localId: id,
-                shortLocalId: id.split('_').last,
-                urlPath: element.attributes['data-permalink']!,
-                authorId: element.attributes['data-author-fullname'],
-                authorName: author,
-                authorHost: Platform.reddit.preferredHost!,
-                isDeleted: author == '[deleted]',
-                isModerator: authorElement?.classes.contains('moderator') ?? false,
-                isSubmitter: authorElement?.classes.contains('submitter') ?? false,
-                score: scoreTitle == null ? null : int.tryParse(scoreTitle),
-                timestampMs: dateTimeString != null ? DateTime.parse(dateTimeString).millisecondsSinceEpoch : 0,
-                imageSizes: const {},
-                text: textHtml!.text,
-                textHtml: textHtml.innerHtml.trim(),
-                vote: midcol.classes.contains('likes') ? true : midcol.classes.contains('dislikes') ? false : null,
-              )
-            );
-          }
-          else if (kind == 'more') {
-            final moreLink = parse(parse(data['content']).body?.text).querySelector('.thing')!.querySelector('.morecomments a');
-            final countMatch = RegExp(r'(\d+)').firstMatch(moreLink!.text.trim());
-            final idMatch = RegExp(r"morechildren\(.*?\s*'.*?'\s*,\s*'.*?'\s*,\s*'(.*?)'").firstMatch(moreLink.attributes['onclick']!);
-            items.add(
-              LoadMoreComment(
-                depth: currentDepth,
-                count: int.tryParse(countMatch!.group(1)!)!,
-                pageToken: idMatch!.group(1)!
-              )
-            );
-          }
-        }
+    final [parentId, count, joinedIds] = pageToken.split(':');
+    final ids = joinedIds.split(',');
+    final postId = id.split('_').last;
+    final sort = options?[FeedOptionType.sort];
+
+    // Replies are all in their parent's thread, so they only need one request
+    if (parentId.startsWith('t1_')) {
+      final body = await _fetchCommentThread(clientHelper, postId, parentId.split('_').last, sort);
+      final items = await _parseHiddenReplies(body, ids.toSet(), depth ?? 0);
+      if (items.any((item) => item is Comment)) {
         return items;
-      };
+      }
     }
-    else {
-      response = clientHelper.post('/api/morechildren', body);
-      parseFn = (String body) {
-        final Map<String, dynamic> jsonResponse = jsonDecode(body);
-        final List<dynamic> things = jsonResponse['json']['data']['things'];
-        final List<CommentItem> items = [];
-        final Map<String, int> batchDepthCache = {};
-        for (var thing in things) {
-          final String kind = thing['kind'];
-          final Map<String, dynamic> data = thing['data'];
-          final String id = data['name'];
-          final String parentId = data['parent_id'];
-          final currentDepth = batchDepthCache.containsKey(parentId) ? batchDepthCache[parentId]! + 1 : (data['depth'] ?? depth ?? 0);
-          batchDepthCache[id] = currentDepth;
-          if (kind == 't1') {
-            items.add(_parseCommentFromJson(data, currentDepth));
-          } 
-          else if (kind == 'more') {
-            items.add(
-              LoadMoreComment(
-                depth: currentDepth,
-                count: data['count'] ?? 0,
-                pageToken: (data['children'] as List).join(','),
-              ),
-            );
-          }
-        }
-        return items;
-      };
+
+    // Top-level comments have no parent thread, so each one needs its own request. The rest stay behind the button to
+    // avoid exceeding the rate limit.
+    final batchIds = ids.take(_moreCommentsBatchSize).toList();
+    final remainingIds = ids.skip(_moreCommentsBatchSize).toList();
+    final bodies = await Future.wait(batchIds.map((commentId) => _fetchCommentThread(clientHelper, postId, commentId, sort)));
+    final items = await _parseCommentThreads(bodies, depth ?? 0);
+    if (remainingIds.isNotEmpty) {
+      final loadedCount = items.fold(0, (total, item) => total + (item is LoadMoreComment ? item.count : 1));
+      final remainingCount = max(int.parse(count) - loadedCount, remainingIds.length);
+      items.add(
+        LoadMoreComment(
+          depth: depth ?? 0,
+          count: remainingCount,
+          pageToken: _buildMorePageToken(parentId, remainingCount, remainingIds)
+        )
+      );
     }
-    return compute(parseFn, (await response).body);
+    return items;
   }
+
+  Future<String> _fetchCommentThread(RestClientHelper clientHelper, String postId, String commentId, FeedOption? sort) async {
+    final response = await clientHelper.get(
+      '/comments/$postId/comment/$commentId.json',
+      {
+        'sort': ?sort?.id
+      }
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load comment thread: status code ${response.statusCode}');
+    }
+    return response.body;
+  }
+
+  Future<List<CommentItem>> _parseCommentThreads(List<String> bodies, int depth) {
+    return compute(
+      (bodies) => [
+        for (var body in bodies)
+          ..._parseComments(jsonDecode(body)[1]['data']['children'], depth)
+      ],
+      bodies
+    );
+  }
+
+  // Parses the replies in the parent's thread that are in ids, leaving out the ones that are already shown
+  Future<List<CommentItem>> _parseHiddenReplies(String body, Set<String> ids, int depth) {
+    return compute(
+      (body) {
+        final List<dynamic> threads = jsonDecode(body)[1]['data']['children'];
+        final replies = threads.isNotEmpty ? threads.first['data']['replies'] : null;
+        if (replies is! Map) {
+          return <CommentItem>[];
+        }
+        final List<dynamic> hiddenReplies = [];
+        for (var child in replies['data']['children']) {
+          final data = child['data'];
+          if (child['kind'] == 't1') {
+            if (ids.contains(data['id'])) {
+              hiddenReplies.add(child);
+            }
+          }
+          else if (child['kind'] == 'more') {
+            final List<dynamic> moreIds = data['children'];
+            final hiddenIds = moreIds.where(ids.contains).toList();
+            if (hiddenIds.isNotEmpty) {
+              hiddenReplies.add({
+                'kind': 'more',
+                'data': {
+                  ...data,
+                  'children': hiddenIds,
+                  'count': hiddenIds.length == moreIds.length ? data['count'] : hiddenIds.length
+                }
+              });
+            }
+          }
+        }
+        return _parseComments(hiddenReplies, depth);
+      },
+      body
+    );
+  }
+
+  // The format is <parent ID with prefix>:<comment count>:<comma-separated comment IDs>
+  String _buildMorePageToken(String parentId, int count, List<String> ids) => '$parentId:$count:${ids.join(',')}';
 
   @override
   MultiPartFeedResponse<dynamic, List<UserStat>> getUserDetails(RestClientHelper clientHelper, String id, Map<FeedOptionType, FeedOption>? options) {
@@ -746,7 +739,7 @@ class RedditApi extends Api<RestClientHelper> {
             LoadMoreComment(
               depth: depth,
               count: data['count']!,
-              pageToken: List<String>.from(data['children']!).join(','),
+              pageToken: _buildMorePageToken(data['parent_id'], data['count'], List<String>.from(data['children']!)),
             )
           );
         }
