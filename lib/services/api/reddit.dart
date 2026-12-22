@@ -812,10 +812,16 @@ class RedditApi extends Api<RestClientHelper> {
 class _NoRedirectHttpClient extends http.BaseClient {
 
   final http.Client _client = http.Client();
+  final String Function()? _defaultUserAgentProvider;
+
+  _NoRedirectHttpClient([this._defaultUserAgentProvider]);
 
   @override
   Future<StreamedResponse> send(BaseRequest request) {
     request.followRedirects = false;
+    if (_defaultUserAgentProvider != null) {
+      request.headers.putIfAbsent('User-Agent', _defaultUserAgentProvider);
+    }
     return _client.send(request);
   }
 
@@ -926,14 +932,17 @@ class _ClientHelper extends RestClientHelper {
 
 class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
 
-  final _httpClient = _NoRedirectHttpClient();
+  // OAuth2Helper doesn't set a user agent when it logs in or refreshes a token, so the client adds it
+  final _NoRedirectHttpClient _httpClient;
   final OAuth2Helper _oAuthHelper;
   final String Function() _userAgentProvider;
   AccessTokenResponse? _cachedToken;
+  Future<void>? _fetchAccessTokenFuture;
   bool _resetTokenStorage = false;
 
   _AuthClientHelper(String clientId, String? userId, this._userAgentProvider)
-    : _oAuthHelper = _createOAuth2Helper(clientId, userId != null ? TokenStorage(userId) : null),
+    : _httpClient = _NoRedirectHttpClient(_userAgentProvider),
+      _oAuthHelper = _createOAuth2Helper(clientId, userId != null ? TokenStorage(userId) : null),
       super(RedditApi._oAuthDomain, RedditApi._defaultAuthenticatedHeaders);
 
   @override
@@ -979,39 +988,51 @@ class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
       tokenResponse = _cachedToken ??= await _oAuthHelper.getTokenFromStorage();
     }
     dev.log('[Reddit][_AuthClientHelper] Loaded token: cached=$cached, accessToken=${debugTruncateLongString(tokenResponse?.accessToken)}, refreshToken=${debugTruncateLongString(tokenResponse?.refreshToken)}');
-    if (tokenResponse == null || (!tokenResponse.hasRefreshToken() && tokenResponse.isExpired())) {
+    // OAuth2Helper starts the login flow if it finds a logged-out token expired, so replace it first. Tokens stored by
+    // older versions have no expiration date.
+    if (tokenResponse == null || (!tokenResponse.hasRefreshToken() && (tokenResponse.expirationDate == null || tokenResponse.refreshNeeded(secondsToExpiration: 60)))) {
       dev.log('[Reddit][_AuthClientHelper] Fetching access token (${tokenResponse == null ? 'new' : 'expired'})');
-      String? deviceId = Settings.redditDeviceId.value;
-      if (deviceId == null) {
-        deviceId = List<int>.generate(16, (i) => Random.secure().nextInt(256)).map((e) => e.toRadixString(16).padLeft(2, '0')).join();
-        Settings.redditDeviceId.value = deviceId;
-      }
-      final response = await http.post( // Manually get access token with http.Client, because using _oAuthHelper.post() initiates login flow
-        Uri.parse('https://www.reddit.com/api/v1/access_token'),
-        headers: {
-          'Authorization': 'Basic ${base64Encode(utf8.encode('${_oAuthHelper.clientId}:'))}',
-          'User-Agent': _userAgentProvider(),
-        },
-        body: {
-          'grant_type': 'https://oauth.reddit.com/grants/installed_client',
-          'device_id': deviceId,
-        }
-      );
-      final data = jsonDecode(response.body);
-      await _oAuthHelper.tokenStorage.addToken(
-        AccessTokenResponse.fromMap({
-          'access_token': data['access_token'],
-          'token_type': 'bearer',
-          'expires_in': data['expires_in'],
-          'scope': RedditApi._oauthScopes.join(' '),
-        })
-      );
-      dev.log('[Reddit][_AuthClientHelper] Fetched access token: ${debugTruncateLongString(data['access_token'])}');
+      await (_fetchAccessTokenFuture ??= _fetchAccessToken().whenComplete(() {
+        _fetchAccessTokenFuture = null;
+      }));
     }
     return request({
       ...headers,
       'User-Agent': _userAgentProvider(),
     });
+  }
+
+  // Manually gets a logged-out access token, because using _oAuthHelper.post() initiates login flow
+  Future<void> _fetchAccessToken() async {
+    String? deviceId = Settings.redditDeviceId.value;
+    if (deviceId == null) {
+      deviceId = List<int>.generate(16, (i) => Random.secure().nextInt(256)).map((e) => e.toRadixString(16).padLeft(2, '0')).join();
+      Settings.redditDeviceId.value = deviceId;
+    }
+    final response = await _httpClient.post(
+      Uri.parse('https://www.reddit.com/api/v1/access_token'),
+      headers: {
+        'Authorization': 'Basic ${base64Encode(utf8.encode('${_oAuthHelper.clientId}:'))}',
+      },
+      body: {
+        'grant_type': 'https://oauth.reddit.com/grants/installed_client',
+        'device_id': deviceId,
+      }
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to fetch access token: status code ${response.statusCode}');
+    }
+    final data = jsonDecode(response.body);
+    final token = AccessTokenResponse.fromMap({
+      'access_token': data['access_token'],
+      'token_type': 'bearer',
+      'expires_in': data['expires_in'],
+      'expiration_date': DateTime.now().add(Duration(seconds: data['expires_in'])).millisecondsSinceEpoch,
+      'scope': RedditApi._oauthScopes.join(' '),
+    });
+    await _oAuthHelper.tokenStorage.addToken(token);
+    _cachedToken = token;
+    dev.log('[Reddit][_AuthClientHelper] Fetched access token: ${debugTruncateLongString(token.accessToken)}');
   }
 
   @override
@@ -1022,7 +1043,7 @@ class _AuthClientHelper extends RestClientHelper implements AuthClientHelper {
     _oAuthHelper.client.redirectUri = redirectUri;
     _oAuthHelper.client.customUriScheme = redirectUri.split('://')[0];
     dev.log('[Reddit][_AuthClientHelper] Updated OAuth2Helper: clientId=${_oAuthHelper.clientId}, redirectUri=${_oAuthHelper.client.redirectUri}, customUriScheme=${_oAuthHelper.client.customUriScheme}');
-    final tokenResponse = await _oAuthHelper.fetchToken();
+    final tokenResponse = await _oAuthHelper.fetchToken(httpClient: _httpClient);
     _cachedToken = tokenResponse;
     return tokenResponse.isValid() ? FetchTokenSuccess() : FetchTokenError();
   }
